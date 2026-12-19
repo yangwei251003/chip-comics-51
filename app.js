@@ -26,22 +26,32 @@ by('menu').innerHTML=icon('grid')+'题目目录'
 by('menu').onclick=()=>directory()
 by('close').onclick=()=>modal.close()
 modal.onclick=e=>{if(e.target===modal && (e.clientX<modal.getBoundingClientRect().left||e.clientX>modal.getBoundingClientRect().right))modal.close()}
+function comicStrip(n){
+ const [title,a,b,memo]=stories[n-1]
+ const comic=`<section class="story"><div class="strip">${[a,b].map((line,i)=>`<figure><div class="frame">${pane(2*n-2+i,title+' · 第'+(i+1)+'格')}</div><figcaption><b>${i?'芯仔':'小闪'}</b>${esc(line)}</figcaption></figure>`).join('')}</div>
+ <div class="memo">${icon('bolt')}<strong>速记</strong><span>${esc(memo)}</span></div></section>`
+ return comic
+}
 function go(q=n,m=mode){
  modal.close();n=+q;mode=+m;show=false;answer='';note='';state.last=n;save()
  try{history.replaceState(null,'','#'+['read','test','tips'][mode]+'-'+n)}catch{}
  render();scrollTo(0,0)
 }
 function start(){
+ if(location.hash==='#exam'){enterExam();return}
  const match=location.hash.match(/^#(read|test|tips)-(\d+)$/)
  go(match&&bank[+match[2]-1]?+match[2]:state.last,match?['read','test','tips'].indexOf(match[1]):0)
 }
 window.onhashchange=start
 function render(){
- $('nav').innerHTML=modes.map((m,i)=>`<button data-mode="${i}" aria-pressed="${mode===i}">${icon(['book','quiz','stats'][i])}${m}</button>`).join('')
+ $('nav').innerHTML=modes.map((m,i)=>`<button data-mode="${i}" aria-pressed="${(mode===3?1:mode)===i}">${icon(['book','quiz','stats'][i])}${m}</button>`).join('')
+ by('menu').innerHTML=icon('grid')+(mode===3&&paper?'答题卡':'题目目录')
+ by('menu').onclick=mode===3&&paper?sheet:directory
+ by('refs').hidden=mode===3&&paper&&!paper.done
+ if(mode===3){renderExam();return}
  if(mode===2){root.innerHTML=stats();return}
- const q=bank[n-1], [title,a,b,memo,why,related]=stories[n-1], opened=mode===0||show
- const comic=`<section class="story"><div class="strip">${[a,b].map((line,i)=>`<figure><div class="frame">${pane(2*n-2+i,title+' · 第'+(i+1)+'格')}</div><figcaption><b>${i?'芯仔':'小闪'}</b>${esc(line)}</figcaption></figure>`).join('')}</div>
- <div class="memo">${icon('bolt')}<strong>速记</strong><span>${esc(memo)}</span></div></section>`
+ const q=bank[n-1], [title,,,,why,related]=stories[n-1], opened=mode===0||show
+ const comic=comicStrip(n)
  const result=answer?answer===q.a?'答对啦！':'再看一遍这道题':show?'对照答案':'题库答案'
  const buttons=q.o.map((o,i)=>{
  const l='ABCD'[i], mark=opened?(q.a===l?'right':answer===l?'wrong':''):''
@@ -57,7 +67,7 @@ function render(){
  ${!q.o.length&&mode?`<textarea aria-label="我的答案" placeholder="先默背，或在这里写下答案…" ${opened?'readonly':''}>${esc(note)}</textarea>`:''}
  ${opened?feedback:'<button id="reveal" class="raised yellow">查看答案与漫画</button>'}
  </article>`
- root.innerHTML=`<div class="heading"><div class="ep">NO. ${num(n)}</div><h1>${opened?title:'先试着自己答'}</h1>
+ root.innerHTML=`${mode===1?testNav(false):""}<div class="heading"><div class="ep">NO. ${num(n)}</div><h1>${opened?title:'先试着自己答'}</h1>
  <div class="meter"><label>${mode?'已自测':'题目进度'}　<b>${mode?Object.keys(state.history).length:num(n)}</b> / 70</label><progress value="${mode?Object.keys(state.history).length:n}" max="70"></progress></div></div>
  <div class="spread ${mode?'test':''}">${mode?card+(opened?comic:''):comic+card}</div>
  <div class="pager"><button class="raised" id="prev" ${n===1?'disabled':''}>${icon('prev')}上一题</button>
@@ -73,14 +83,16 @@ function render(){
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el||el.disabled)return
  const d=el.dataset
- if(d.mode!==undefined)go(n,d.mode)
- if(d.q)go(d.q,mode===2?0:mode)
+ if(d.mode!==undefined){go(n,d.mode);return}
+ if(d.exam!==undefined){enterExam();return}
+ if(d.q)go(d.q,mode===2||mode===3?0:mode)
  if(d.pick){answer=d.pick;show=true;state.history[n]=answer===bank[n-1].a;save();render()}
  if(d.grade){state.history[n]=d.grade==='1';save();render()}
  if(d.ref!==undefined)refs()
 })
 document.addEventListener('keydown',e=>{
  if(modal.open||e.target.matches('input,textarea')||mode===2||e.altKey||e.metaKey||e.ctrlKey)return
+ if(mode===3){examKey(e);return}
  if(e.key==='ArrowRight')go(n%70+1)
  if(e.key==='ArrowLeft'&&n>1)go(n-1)
  if(mode&&!show&&/^[a-d]$/i.test(e.key))$(`[data-pick="${e.key.toUpperCase()}"]`)?.click()
