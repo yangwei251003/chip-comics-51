@@ -43,19 +43,21 @@ function enterExam(){
 function settings(){
  return `<div class="settings">
  <fieldset><legend>选一套卷子</legend>
- <label><input type="radio" name="scope" value="all" ${paper?.scope==='choice'?'':'checked'}>整套 70 题 <small>含填空和简答</small></label>
- <label><input type="radio" name="scope" value="choice" ${paper?.scope==='choice'?'checked':''}>客观题 50 题 <small>单选和判断</small></label></fieldset>
+ <label><input type="radio" name="scope" value="all" ${!paper||paper.scope==='all'?'checked':''}>整套 74 题 <small>含综合编程</small></label>
+ <label><input type="radio" name="scope" value="choice" ${paper?.scope==='choice'?'checked':''}>客观题 50 题 <small>单选和判断</small></label>
+ <label><input type="radio" name="scope" value="red" ${paper?.scope==='red'?'checked':''}>标红专练 68 题 <small>已去重</small></label>
+ <label><input type="radio" name="scope" value="new" ${paper?.scope==='new'?'checked':''}>新增 4 题 <small>两填空、两编程</small></label></fieldset>
  <fieldset><legend>怎么打乱？</legend>
  <label><input type="checkbox" id="shuffleQ" ${paper?.mixQ===false?'':'checked'}>打乱题目顺序</label>
  <label><input type="checkbox" id="shuffleO" ${paper?.mixO===false?'':'checked'}>打乱选项顺序 <small>含判断题</small></label></fieldset>
- <p>同一套卷子翻页、刷新都保持原排列。交卷前可改答案，交卷后再看漫画。客观题自动判分，填空、简答对照答案自评。</p>
+ <p>同一套卷子翻页、刷新都保持原排列。交卷前可改答案，交卷后再看漫画。客观题自动判分，填空、简答和综合题对照答案自评。</p>
  ${paper?'<p class="tip">开始新卷会替换本次试卷，错题记录和收藏会保留。</p>':''}
  <button data-act="begin" class="raised yellow">${paper?'确认开始新卷':'开始模考'}${icon('next')}</button></div>`
 }
 function beginExam(){
  const scope=$('[name=scope]:checked').value
  const mixQ=by('shuffleQ').checked,mixO=by('shuffleO').checked
- const ids=shuffled(bank.filter(q=>scope==='all'||q.o.length).map(q=>q.n),mixQ)
+ const ids=shuffled(bank.filter(q=>scope==='all'||scope==='choice'&&q.o.length||scope==='red'&&q.red||scope==='new'&&q.n>70).map(q=>q.n),mixQ)
  const orders={}
  for(const id of ids)orders[id]=shuffled(bank[id-1].o.map((_,i)=>i),mixO)
  paper={ids,orders,scope,mixQ,mixO,pos:0,answers:{},grades:{},done:false}
@@ -101,10 +103,10 @@ function report(){
  const count=(list,s)=>list.filter(id=>statusOf(id)===s).length
  const hits=count(obj,'pass'),pending=count(text,'pending')
  const summary=list=>`答对 ${count(list,'pass')}　答错 ${count(list,'miss')}　未答 ${count(list,'empty')}`
- openBox('本次模考成绩',`<div class="score"><b>${hits} / ${obj.length}</b> 客观题答对率 ${Math.round(hits/obj.length*100)}%</div>
+ openBox('本次模考成绩',`${obj.length?`<div class="score"><b>${hits} / ${obj.length}</b> 客观题答对率 ${Math.round(hits/obj.length*100)}%</div>
  <p>单选　${summary(obj.filter(id=>type(id)==='单选'))}</p>
- <p>判断　${summary(obj.filter(id=>type(id)==='判断'))}</p>
- ${text.length?`<p>填空与简答另计，待自评 ${pending} 题。</p><p>${summary(text)}</p>`:''}
+ <p>判断　${summary(obj.filter(id=>type(id)==='判断'))}</p>`:'<div class="score">本卷全部为自评题，按参考答案逐题核对。</div>'}
+ ${text.length?`<p>自评题另计，待自评 ${pending} 题。</p><p>${summary(text)}</p>`:''}
  <div class="actions">${pending?'<button class="raised yellow" data-act="pending">去自评</button>':''}
  ${ids.some(id=>['miss','empty'].includes(statusOf(id)))?'<button class="plain" data-act="seek">看错题和漏题</button>':''}
  <button class="plain" data-act="reset">再考一次</button></div>${questionGrid()}`)
@@ -131,7 +133,7 @@ function renderExam(){
  root.innerHTML=testNav(true)+`<div class="examBar"><b>第 ${pos+1} / ${total} 题</b><span>${paper.mixQ?'题目随机':'原题顺序'} · ${paper.mixO?'选项随机':'原选项顺序'}</span><button class="link" data-act="reset">重新组卷</button></div>
  <div class="spread test"><article class="card">
  <div class="bar"><b class="tag">${type(id)}题</b><button data-act="sheet">${icon('grid')}已答 ${counter}</button></div>
- <h2>${esc(q.q).replaceAll('______','<span class="blank">　　　</span>')}</h2>
+ <h2>${esc(q.q).replaceAll('______','<span class="blank">　　　</span>')}</h2>${promptExtra(q)}
  ${q.o.length?`<div class="options">${choices}</div>`:done?'':`<textarea id="draft" aria-label="我的答案" placeholder="在这里写下答案，交卷后对照自评。">${esc(mine||'')}</textarea>`}
  ${feedback}
  <div class="examPager"><button class="plain" data-at="${pos-1}" ${pos===0?'disabled':''}>上一题</button>

@@ -177,3 +177,9 @@ figcaption{padding:10px 9px;line-height:1.55;font-size:15px;margin-top:15px;bord
  .bench>div{font-size:13px}
 }
 @media(max-width:375px){.sheet{grid-template-columns:repeat(5,1fr)}.settings label{flex-wrap:wrap}.examPager svg{display:none}.lab .frame{display:none}}
+
+.redLabel{color:#ae303a;font-size:14px;font-style:normal;font-weight:700;margin:4px 0}
+.listing,.solution .key,.solution>b{white-space:pre-wrap;overflow-wrap:anywhere}
+.listing{padding:12px;background:#17223b;color:#f9fafc;border-radius:12px;font:14px/1.55 Consolas,monospace}
+.diagram,[data-diagram]{max-width:100%}
+.spread>*{min-width:0}
